@@ -1,0 +1,2 @@
+data_formulator==0.8.0b1
+duckdb==2.0.1
