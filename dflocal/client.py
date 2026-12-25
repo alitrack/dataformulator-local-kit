@@ -128,14 +128,17 @@ class DataFormulatorClient:
         model_id: str,
         max_iterations: int = 10,
         conversation_id: str | None = None,
+        tables: list[str] | None = None,
     ) -> Iterator[Event]:
         """Stream one analyst run as Events."""
         if not self.workspace:
             raise DataFormulatorError("call create_workspace() first")
-        tables = {t["name"]: t for t in self.list_tables()}
-        if table not in tables:
-            raise DataFormulatorError(f"table {table!r} not in workspace {self.workspace!r}")
-        meta = tables[table]
+        available = {t["name"]: t for t in self.list_tables()}
+        names = list(dict.fromkeys(tables or [table]))
+        for n in names:
+            if n not in available:
+                raise DataFormulatorError(f"table {n!r} not in workspace {self.workspace!r}")
+        metas = [available[n] for n in names]
         payload = {
             "conversation_id": conversation_id or f"dflocal-{uuid.uuid4().hex[:8]}",
             "input_tables": [
@@ -145,8 +148,9 @@ class DataFormulatorClient:
                     "columns": [{"name": c["name"], "type": c["type"]} for c in meta.get("columns", [])],
                     "row_count": meta.get("row_count"),
                 }
+                for meta in metas
             ],
-            "primary_tables": [table],
+            "primary_tables": names,
             "model": {"id": model_id, "is_global": True},
             "max_iterations": max_iterations,
             "user_question": question,
